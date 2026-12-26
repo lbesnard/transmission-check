@@ -18,6 +18,10 @@ url = "http://localhost:9091/transmission/rpc"
 # Container dirs to scan. Default: every host dir listed in [paths] below.
 # scan = ["/downloads"]
 
+# Extra folders holding unfinished torrents. Transmission's current incomplete-dir is
+# always handled; list here one it was set to earlier.
+# incomplete_dirs = ["/downloads/old-incomplete"]
+
 # --- Path mapping --------------------------------------------------------------
 # Transmission reports paths as seen INSIDE its container; this script runs on the
 # HOST. "container path" = "host path", i.e. the two sides of the compose volume:

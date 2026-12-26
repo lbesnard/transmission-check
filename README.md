@@ -5,8 +5,8 @@ no longer knows about (leftovers from removed torrents, failed moves, manual cop
 It compares the folders on disk with the torrent list from Transmission's RPC API and
 prints the difference in colour.
 
-**It never deletes anything.** It only reports, and with `--rm-list` prints an `rm -rf`
-block for you to review and run yourself.
+**By default it only reports.** `--delete` lets you review the orphans one by one and
+delete the ones you pick; `--rm-list` prints an `rm -rf` block to run yourself.
 
 ## Install / run
 
@@ -73,6 +73,27 @@ Scanning /mnt/torrent/downloads
 2 orphan(s), 5.5 GiB reclaimable — review before deleting
 ```
 
+## Deleting interactively
+
+```sh
+transmission-check --docker-container transmission --delete
+```
+
+After the scan, each orphan is shown, biggest first:
+
+```
+[1/2] /mnt/torrent/downloads/loose.iso  4.2 GiB
+  delete? [y/N/l/q]
+```
+
+`y` marks it for deletion, `n` or Enter keeps it, `l` lists what is inside, `q` stops
+reviewing. Empty folders are asked about once, as a group. Nothing is removed until you
+have seen the full selection and typed `delete`; Ctrl-C before that cancels everything.
+Transmission is then queried again, and anything it has started using meanwhile is kept.
+
+Deletion is permanent (no trash). Files created by the container may belong to another
+user, in which case run the command with `sudo`.
+
 ## Configuration
 
 Settings come from a TOML file; any command-line option overrides it.
@@ -93,6 +114,8 @@ See [`config.example.toml`](config.example.toml) for every key.
 | `scan`, `--scan` | container dirs to scan (default: every mapped dir) |
 | `exclude`, `--exclude` | container paths never scanned/reported: a mount (`/config`) or subfolder (`/data/MUSIC_TO_BEET_IMPORT`) |
 | `ignore`, `--ignore` | entry names skipped at any depth (`lost+found`, `.stfolder` always ignored) |
+| `incomplete_dirs`, `--incomplete-dir` | extra folders holding unfinished torrents (see [below](#unfinished-torrents)) |
+| `--delete` | review orphans one by one and delete the ones you pick |
 | `--rm-list` | also print a reviewable `rm -rf` block |
 
 ## Container paths vs host paths
@@ -138,9 +161,21 @@ machine use `--url http://<host>:9091/transmission/rpc`.
 For every torrent, `downloadDir/name` is a known path. Walking the scanned folders:
 
 - a known path is fine (`.part` suffixes are ignored);
+- `incomplete-dir/name` is a known path too (see below);
 - a folder that merely *contains* known paths (e.g. a `movies/` category folder) is
   walked into;
 - anything else is reported as an orphan, with its size.
 
 Caveat: if other tools (Radarr, Sonarr, ...) put their own files in the same folders,
 those show up as orphans too. Review the list before deleting.
+
+### Unfinished torrents
+
+Transmission can keep unfinished torrents in a separate folder (`incomplete-dir`) and
+move them when done. The script reads that setting and looks inside the folder: data of
+torrents still in Transmission is fine, only leftovers from removed torrents are listed.
+A torrent's name found there is always kept, even if the torrent has since finished.
+
+Transmission doesn't report an incomplete folder that was used *earlier* and since
+changed, though older torrents may still be in it. If unfinished data can't be found, the
+script warns; add the old folder with `--incomplete-dir /downloads/old-incomplete`.
